@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V17 Neon Legacy x The Spectre</title>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; font-family: sans-serif; }
+        canvas { display: block; }
+        #ui {
+            position: absolute; top: 15px; left: 15px; color: #fff;
+            background: rgba(0,0,0,0.8); padding: 10px; border-radius: 8px;
+            border-left: 4px solid #0cf; pointer-events: none; z-index: 10;
+        }
+        #playBtn {
+            position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%);
+            padding: 12px 24px; background: #0cf; color: #000; border: none;
+            border-radius: 8px; font-weight: bold; cursor: pointer; z-index: 10;
+            transition: background 0.3s;
+        }
+        #playBtn:hover { background: #0ff; }
+    </style>
+</head>
+<body>
+
+<div id="ui">
+    <h2 style="margin:0; font-size:14px;">NEON LEGACY V17</h2>
+    <p style="margin:5px 0; font-size:9px; color:#0cf;">ALAN WALKER - THE SPECTRE | LÁSERES LLENOS</p>
+</div>
+
+<button id="playBtn">REPRODUCIR MÚSICA Y ANIMACIÓN</button>
+
+<canvas id="stage"></canvas>
+
+<audio id="musica" preload="none">
+    <source src="musica.mp3" type="audio/mpeg">
+    Tu navegador no soporta el elemento de audio.
+
+
+<script>
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const musica = document.getElementById('musica');
+    const playBtn = document.getElementById('playBtn');
+    let w, h, frame = 0;
+    let animacionActiva = false;
+
+    function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const coloresBase = [0, 120, 240, 280, 60, 330]; 
+    const coloresWalker = [200, 210, 220]; 
+    const gente = [];
+    for(let i = 0; i < 80; i++) {
+        gente.push({
+            x: Math.random() * 1.1 - 0.05,
+            y: Math.random() * 0.35 + 0.65,
+            hue: (i % 5 === 0) ? coloresWalker[Math.floor(Math.random() * coloresWalker.length)] : coloresBase[Math.floor(Math.random() * coloresBase.length)],
+            offset: Math.random() * 100,
+            size: Math.random() * 0.3 + 0.7
+        });
+    }
+
+    class Laser {
+        constructor(tipo) {
+            this.tipo = tipo;
+            this.hue = coloresBase[Math.floor(Math.random() * coloresBase.length)];
+            this.velocidad = Math.random() * 0.08 + 0.05;
+            this.offset = Math.random() * 200;
+            this.grosorBase = Math.random() * 3 + 1.5;
+            this.frecuenciaParpadeo = Math.random() * 4 + 2;
+        }
+
+        actualizar(sync) {
+            if(frame % this.frecuenciaParpadeo === 0 || sync.cambiarColor) {
+                this.hue = sync.esDrop ? coloresWalker[Math.floor(Math.random() * coloresWalker.length)] : coloresBase[Math.floor(Math.random() * coloresBase.length)];
+            }
+
+            if(this.tipo === 0) {
+                this.x1 = Math.sin(frame * this.velocidad + this.offset) * (w * 0.4) + w * 0.2;
+                this.y1 = Math.cos(frame * this.velocidad * 1.2 + this.offset * 0.9) * (h * 0.4) + h * 0.2;
+                this.x2 = Math.cos(frame * this.velocidad * 1.5 + this.offset * 1.1) * (w * 0.4) + w * 0.8;
+                this.y2 = Math.sin(frame * this.velocidad * 0.8 + this.offset * 1.3) * (h * 0.4) + h * 0.8;
+            } else if(this.tipo === 1) {
+                this.x1 = Math.sin(frame * this.velocidad + this.offset) * (w * 0.4) + w * 0.8;
+                this.y1 = Math.cos(frame * this.velocidad * 1.2 + this.offset * 0.9) * (h * 0.4) + h * 0.2;
+                this.x2 = Math.cos(frame * this.velocidad * 1.5 + this.offset * 1.1) * (w * 0.4) + w * 0.2;
+                this.y2 = Math.sin(frame * this.velocidad * 0.8 + this.offset * 1.3) * (h * 0.4) + h * 0.8;
+            } else if(this.tipo === 2) {
+                this.x1 = Math.sin(frame * this.velocidad + this.offset) * (w * 0.5) + w * 0.5;
+                this.y1 = Math.cos(frame * this.velocidad * 1.2 + this.offset * 0.9) * (h * 0.5) + h * 0.1;
+                this.x2 = Math.cos(frame * this.velocidad * 1.5 + this.offset * 1.1) * (w * 0.5) + w * 0.5;
+                this.y2 = Math.sin(frame * this.velocidad * 0.8 + this.offset * 1.3) * (h * 0.5) + h * 0.9;
+            } else {
+                this.x1 = Math.random() * w;
+                this.y1 = Math.random() * h * 0.2;
+                this.x2 = Math.random() * w;
+                this.y2 = Math.random() * h * 0.8 + h * 0.2;
+            }
+
+            if(sync.esDrop) this.velocidad = Math.random() * 0.12 + 0.07;
+        }
+    }
+
+    const cantidadLaser = 25;
+    const lasers = [];
+    for(let i = 0; i < cantidadLaser; i++) {
+        lasers.push(new Laser(i % 4));
+    }
+
+    function getSincronizacion() {
+        const tiempoSeg = musica.currentTime;
+        const beatTotal = tiempoSeg * (128 / 60);
+        const beatPorCiclo = beatTotal % 8;
+
+        let esDrop = tiempoSeg > 90 || (tiempoSeg > 24 && tiempoSeg < 58) || (tiempoSeg > 68 && tiempoSeg < 90);
+        let esBuildUp = tiempoSeg > 20 && tiempoSeg < 24 || tiempoSeg > 64 && tiempoSeg < 68;
+        let esIntroOutro = tiempoSeg < 20 || tiempoSeg > 110;
+
+        return {
+            esBeatFuerte: beatPorCiclo < 1,
+            esDrop: esDrop,
+            esBuildUp: esBuildUp,
+            esIntroOutro: esIntroOutro,
+            intensidad: esDrop ? 5 : esBuildUp ? 4 : esIntroOutro ? 2 : 3,
+            parpadear: frame % 2 === 0,
+            cambiarColor: frame % 3 === 0 || esDrop
+        };
+    }
+
+    function dibujarLaser(laser, sync) {
+        if(frame % laser.frecuenciaParpadeo === 1) return;
+
+        const colorActual = `hsl(${laser.hue}, 100%, 50%)`;
+        const intensidad = sync.parpadear ? sync.intensidad * 2 : sync.intensidad;
+
+        ctx.save();
+        ctx.shadowBlur = intensidad * 7;
+        ctx.shadowColor = colorActual;
+        ctx.strokeStyle = colorActual;
+        ctx.lineWidth = laser.grosorBase + intensidad * 1.5;
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(laser.x1, laser.y1);
+        ctx.lineTo(laser.x2, laser.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.5 + (intensidad * 0.7);
+        ctx.stroke();
+
+        if(sync.esBeatFuerte) {
+            ctx.fillStyle = colorActual;
+            ctx.beginPath();
+            ctx.arc(laser.x1, laser.y1, 4 + intensidad, 0, Math.PI * 2);
+            ctx.arc(laser.x2, laser.y2, 4 + intensidad, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function dibujarPersona(p) {
+        const x = p.x * w;
+        const y = p.y * h;
+        const sync = getSincronizacion();
+        const salto = Math.sin(frame * 1.2 * (sync.esDrop ? 2 : 1) + p.offset) * (8 + sync.intensidad * 4);
+        const escala = p.size * (y / h * 1.5);
+
+        ctx.save();
+        ctx.translate(x, y + salto);
+        ctx.scale(escala, escala);
+
+        ctx.fillStyle = "#000";
+        ctx.beginPath();
+        ctx.arc(0, -95, 14, 0, Math.PI * 2);
+        ctx.fillRect(-25, -85, 50, 70);
+        ctx.fill();
+
+        if(frame % 3 !== 0) {
+            ctx.lineWidth = 6 + sync.intensidad * 2;
+            ctx.lineCap = "round";
+            ctx.shadowBlur = 10 + sync.intensidad * 5;
+            const colorVarita = `hsl(${p.hue}, 100%, 50%)`;
+            ctx.shadowColor = colorVarita;
+            ctx.strokeStyle = colorVarita;
+
+            ctx.beginPath();
+            const anguloBrazo = sync.esDrop ? salto * 0.15 : salto * 0.08;
+            ctx.moveTo(-18, -80);
+            ctx.lineTo(-35 - anguloBrazo, -135 + anguloBrazo);
+            ctx.moveTo(18, -80);
+            ctx.lineTo(35 + anguloBrazo, -125 - anguloBrazo);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function animar() {
+        if(!animacionActiva) return;
+
+        const sync = getSincronizacion();
+        const opacidadFondo = sync.esDrop ? 0.12 : sync.esBuildUp ? 0.18 : 0.25;
+        ctx.fillStyle = `rgba(0, 0, 0, ${opacidadFondo})`;
+        ctx.fillRect(0, 0, w, h);
+
+        lasers.forEach(laser => {
+            laser.actualizar(sync);
+            dibujarLaser(laser, sync);
+        });
+
+        if(sync.esDrop) {
+            ctx.strokeStyle = "rgba(255,255,255,0.15)";
+            ctx.lineWidth = 1;
+            for(let i = 0; i < 10; i++) {
+                ctx.beginPath();
+                ctx.moveTo(Math.random() * w, 0);
+                ctx.lineTo(Math.random() * w, h);
+                ctx.stroke();
+            }
+        }
+
+        gente.sort((a, b) => a.y - b.y);
+        gente.forEach(p => dibujarPersona(p));
+
+        frame++;
+        requestAnimationFrame(animar);
+    }
+
+    playBtn.addEventListener('click', () => {
+        if(musica.paused) {
+            musica.play();
+            animacionActiva = true;
+            playBtn.textContent = "PAUSAR";
+            animar();
+        } else {
+            musica.pause();
+            animacionActiva = false;
+            playBtn.textContent = "REANUDAR";
+        }
+    });
+
+    musica.addEventListener('ended', () => {
+        frame = 0;
+        animacionActiva = false;
+        playBtn.textContent = "REPRODUCIR DE NUEVO";
+    });
+</script>
+</body>
+</html>
